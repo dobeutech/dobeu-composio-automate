@@ -34,6 +34,23 @@ Six independent enforcement layers provide defense-in-depth. All must be operati
 | 5 · Datadog metric + monitor | `exclusion_zone.violation_attempted` increments on any Layer 2 or Layer 3 hit; Datadog monitor pages DTS-1653 on >0 events/5min | Layer 2 subscenario detects block; Layer 3 pre-commit hook rejects commit | PagerDuty escalation to DTS-1653; on-call reviews R2 archive of attempted request | Incident commander documents in DTS-1653; potential remediation in checkpoint |
 | 6 · Weekly audit | SEC-005 `secret-scan` scenario runs Saturday 14:00 UTC; `trufflehog` + `gitleaks` grep against Drive `/dobeu-eco/` mirror + canonical repo; searches for both repo aliases | Any new reference to forbidden identifiers introduced via code, comments, docs, config | Files Linear class-3 exception with evidence (filename, line number, context); triggers SEC-004 secret-rotation alert | Violation logged in DTS-1653; manual remediation required; re-run SEC-005 after fix to confirm |
 
+### List filter for audits and sweeps (DTS-1666)
+
+`scripts/exclusion_filter.py` drops customer work from a list of repos or Netlify projects before anything loops over it. Use it in every script or agent run that starts from such a list, like a monthly audit or a repo sweep.
+
+```bash
+gh repo list OWNER --limit 1000 --json nameWithOwner \
+  | doppler run -p dobeu-core -c prd -- python3 scripts/exclusion_filter.py
+```
+
+- Every customer identifier comes from `EXCLUSION_ZONE_JSON`. Add new ones there and not in this public repo, so skip steps 4 and 5 under Maintenance.
+- It matches a repo by name under any owner, so a repo that moves to another owner stays excluded. A renamed repo needs its new name added.
+- If `EXCLUSION_ZONE_JSON` is missing or malformed, it exits with code 2 and prints no list.
+- Each item needs a repo name, repo address or Netlify project id. Descriptions are not checked.
+- It only protects runs that call it. It doesn't stop an agent that is given a repo directly.
+
+Tests: `python3 -m unittest discover -s tests -v`
+
 ---
 
 ## Subscenario Contract — SEC-002
